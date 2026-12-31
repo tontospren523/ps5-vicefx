@@ -22,6 +22,7 @@
 #include "mvfg_spv.h"
 #include "fg_copy_spv.h" /* F6g: the diet store's copy into P (f4q_copy_build) */
 #include "fg_down.h"     /* option C: the size gate and pass 0's downsample math (tests/fg_down_test.cpp) */
+#include "pssr_fg.h"
 #ifndef MVFG_SPV_DOWNSNAP
 #error "mvfg_spv.h does not say whether its pass 0 takes a larger source down: run gen_mvfg_spv_h.sh"
 #endif
@@ -2215,18 +2216,19 @@ static void fg_dispatch(VkCommandBuffer cmd, int pass, VkDescriptorSet set, cons
     vkCmdDispatch(cmd, (w + 7u) / 8u, (h + 7u) / 8u, 1);
 }
 
-/* the render size of the game's motion (the descriptor mv_snapshot took: 2560x1440, or lower with a lower render);
- * false outside 256x144 .. FG_RW x FG_RH (then nothing is snapshotted or generated: real frames). With PSSR kept
- * (mvview hooked PSSR's apply) it is 2560x1440 as before, whatever the descriptor says; a different one is logged.
- * Option C (fg_down.h fg_size_pick): with FG_DOWNSNAP a 16:9 render above the ring, up to 2560x1440, is accepted too -
- * *w x *h is then the ring's size (what the snapshot holds and every pass runs at) and *src pass 0's pc.half_ (the
- * source, (sw << 16) | sh; 0 = the render is used as it is). */
+// Motion defines the sampled area. Depth must cover the same area because
+// pass 0 reads both images at the coordinates of the closest depth sample.
+static int pssr_frame_extent(const uint32_t words[3][8], uint32_t mw, uint32_t mh, PssrExtent &result)
+{
+    uint32_t dw, dh;
+    mv_desc_size(words[1][1], words[1][2], &dw, &dh);
+    return pssr_fg_extent(mw, mh, dw, dh, FG_RW, FG_RH, FG_DOWNSNAP && !g_fg_nodown, result);
+}
+
 static bool fg_render_size(const uint32_t words[3][8], uint32_t *w, uint32_t *h, uint32_t *src_out = nullptr)
 {
     mv_desc_size(words[0][1], words[0][2], w, h);
-    /* PSSR at a reduced scale (bsk, #164: 35 % = 1344x756) has its motion and depth at the render size, in render
-     * pixels: used as they are. Only a motion image larger than the ring keeps #157's 2560x1440 under PSSR. */
-    if (g_mv_pssr && (*w > FG_RW || *h > FG_RH))
+    if (g_mv_pssr && !G6_FSR4_FG && (*w > FG_RW || *h > FG_RH))
     {
         static uint32_t seen_w = 0, seen_h = 0;
         if ((*w != seen_w || *h != seen_h) && (*w != FG_RW || *h != FG_RH))
@@ -2239,7 +2241,19 @@ static bool fg_render_size(const uint32_t words[3][8], uint32_t *w, uint32_t *h,
     }
     const uint32_t sw = *w, sh = *h;
     uint32_t src = 0;
-    const int pick = fg_size_pick(sw, sh, FG_RW, FG_RH, FG_DOWNSNAP && !g_fg_nodown, w, h, &src); /* fg_down.h */
+    int pick;
+    if (g_mv_pssr && G6_FSR4_FG)
+    {
+        // Preserve the source extent for pass 0 so that a 1440p frame is
+        // resampled across the full field of view instead of cropped.
+        PssrExtent size;
+        pick = pssr_frame_extent(words, sw, sh, size);
+        *w = size.width;
+        *h = size.height;
+        src = size.packed_source;
+    }
+    else
+        pick = fg_size_pick(sw, sh, FG_RW, FG_RH, FG_DOWNSNAP && !g_fg_nodown, w, h, &src);
     const bool ok = pick == FG_SZ_OK || pick == FG_SZ_DOWN;
     const bool too_big = pick == FG_SZ_BIG;
     g_fg_size_blocked = too_big; /* the menu's Frame gen row: ON: NEEDS 1080P (menu.inc menu_f4fg_mult) */

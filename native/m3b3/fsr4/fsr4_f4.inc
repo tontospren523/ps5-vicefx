@@ -219,6 +219,10 @@ struct f4_variant
  * output, the UBOs and the sets, built when no FSR4 chain is there for the film to ride on (Upscaler OFF, GAME TAA at a
  * pair FSR4 never built). Not a table entry: f4_V() gives every reader of the current chain a variant to name */
 #define F4_VAR_TAA F4_NVAR
+// The PSSR build has no neural variants. Keep storage valid in standard
+// C++ while all iteration and selection use the actual zero counts.
+static constexpr int F4_VAR_STORAGE = F4_NVAR ? F4_NVAR : 1;
+static constexpr int F4_WEIGHT_STORAGE = F4_NW ? F4_NW : 1;
 static const f4_variant k_f4_taav = {"taa-film", "film after the game's TAA", -1, 0u, 0u, 0u, 0u, 0u, 0, {}};
 static const f4_variant &f4_V(int v)
 {
@@ -339,13 +343,13 @@ static struct
     VkShaderModule sm[F4_NPIPE];
     /* the chain in use */
     int var, phase, step;
-    bool failed[F4_NVAR];
-    bool left_out[F4_NVAR]; /* F4c: a teacher pair the reservation has no room for (f4_defer) */
+    bool failed[F4_VAR_STORAGE];
+    bool left_out[F4_VAR_STORAGE]; /* F4c: a teacher pair the reservation has no room for (f4_defer) */
     VkImage vimg[3]; /* history, reprojected, recurrent */
     VmaAllocation vimg_a[3];
     VkImageView vview[3];
-    VkBuffer scratch, wbuf[F4_NW], ubo[F4_RING];
-    VmaAllocation scratch_a, wbuf_a[F4_NW], ubo_a[F4_RING];
+    VkBuffer scratch, wbuf[F4_WEIGHT_STORAGE], ubo[F4_RING];
+    VmaAllocation scratch_a, wbuf_a[F4_WEIGHT_STORAGE], ubo_a[F4_RING];
     void *ubo_map[F4_RING];
     VkDescriptorSet set_mid[F4_KMAX], set_slot[F4_RING][5]; /* per block: pre, head, the exposure, RCAS (F4l), the
                                                               * grain template (WindyFilm 5a) */
@@ -2776,7 +2780,7 @@ static void f4_mem_report(const char *when, uint64_t want, bool worker)
  * what is not its history + reprojected (those two go into the Frame gen store once MOTION gives it); g_f4n_split_pool:
  * set (the Frame gen pool) once the store is given - a 4K chain then makes those two images there and everything else
  * inside FSR4's block, never outside both (the kernel's free memory stays the game's). Worker thread only. */
-static bool g_f4n_fg_out[F4_NVAR] = {};
+static bool g_f4n_fg_out[F4_VAR_STORAGE] = {};
 static uint64_t g_f4n_rest = 0;
 static VmaPool g_f4n_split_pool = VK_NULL_HANDLE;
 
@@ -5190,6 +5194,48 @@ static bool f4q_diet_decide(VkDevice device, VmaAllocator allocator, uint64_t al
     return ok;
 }
 
+// PSSR never fills the game's TAA size fields. The presentation is the
+// backend's fixed display surface. The input comes from the current frame.
+static bool f4_pssr_render(PssrExtent &extent)
+{
+    uint32_t words[3][8];
+    uint64_t in[22];
+    if (!mv_snapshot(words, in))
+        return false;
+    uint32_t mw, mh;
+    mv_desc_size(words[0][1], words[0][2], &mw, &mh);
+    const int pick = pssr_frame_extent(words, mw, mh, extent);
+    return pick == FG_SZ_OK || pick == FG_SZ_DOWN;
+}
+
+static bool f4_taa_launch_size()
+{
+    uint32_t z[4] = {};
+    if (mv_plausible(MV_OBJ_FALLBACK))
+        for (int i = 0; i < 4; i++)
+            z[i] = ul_ld32(MV_OBJ_FALLBACK, 0x44 + 4 * i);
+    for (uint32_t d : z)
+        if (d < 180u || d > 7680u)
+        {
+            f4fg_refuse("invalid TAA dimensions (%u x %u -> %u x %u)", z[0], z[1], z[2], z[3]);
+            return false;
+        }
+    const bool fits = z[0] <= FG_RW && z[1] <= FG_RH;
+    const bool quality = z[0] == 2560u && z[1] == 1440u && z[2] == 2560u && z[3] == 1440u;
+    if (!fits && !quality)
+    {
+        f4fg_refuse("TAA render %u x %u is outside the supported ring sizes", z[0], z[1]);
+        return false;
+    }
+    if (!((z[2] == 2560u && z[3] == 1440u) ||
+          (g_f4q_diet && !g_f5_x3 && z[2] == 3840u && z[3] == 2160u)))
+    {
+        f4fg_refuse("unsupported TAA output %u x %u for this layout", z[2], z[3]);
+        return false;
+    }
+    return true;
+}
+
 /* module start, after FSR4's reservation (f4_defer): the FG pool, the store and MOTION - or nothing */
 static void f4fg_build(VkDevice device, VmaAllocator allocator)
 {
@@ -5201,39 +5247,25 @@ static void f4fg_build(VkDevice device, VmaAllocator allocator)
                     "MOTION in its place");
         return;
     }
-    /* 1. the launch render must fit MOTION's ring, or be the game's own 1440p (option C: pass 0 takes a 2560x1440
-     *    render down to the ring - fg_render_size, fg_down.h - so it generates at its own render; the Render row's
-     *    1080P / 720P go in as they are) */
-    uint32_t z[4] = {0u, 0u, 0u, 0u};
-    if (mv_plausible(MV_OBJ_FALLBACK))
-        for (int i = 0; i < 4; i++)
-            z[i] = ul_ld32(MV_OBJ_FALLBACK, 0x44 + 4 * i);
-    bool sized = true;
-    for (int i = 0; i < 4; i++)
-        sized = sized && z[i] >= 180u && z[i] <= 7680u;
-    if (!sized)
+    const bool diet = g_f4q_diet;
+    const bool x3 = g_f5_x3;
+    if (g_mv_pssr)
     {
-        f4fg_refuse("the game's upscaler holds no plausible sizes at module start (%u x %u -> %u x %u)", z[0], z[1], z[2],
-                    z[3]);
-        return;
+        if (!pssr_fg_can_start(g_mv_ready, diet, x3, g_f4o_gen == F5_ONE_FSR3, g_f4o_live))
+        {
+            f4fg_refuse("PSSR requires FSR3 x2, a ready motion view and enough free memory");
+            return;
+        }
+        // The game may not submit another frame until startup returns. Allocate
+        // only the normal bounded ring here and validate each snapshot at use.
+        PssrExtent size;
+        if (f4_pssr_render(size))
+            F4L("PSSR: pre-upscale capture %ux%u, presentation %ux%u\n", size.width, size.height, LSFG_W, LSFG_H);
+        else
+            F4L("PSSR: awaiting the first valid motion/depth pair, presentation %ux%u\n", LSFG_W, LSFG_H);
     }
-    const bool fits = z[0] <= FG_RW && z[1] <= FG_RH;
-    const bool quality = z[0] == 2560u && z[1] == 1440u && z[2] == 2560u && z[3] == 1440u;
-    if (!fits && !quality)
-    {
-        f4fg_refuse("this launch renders %u x %u, above MOTION's %u x %u ring beside FSR4 - Launch resolution PERF 1080P or "
-                    "PERF 720P, or QUALITY 1440P",
-                    z[0], z[1], FG_RW, FG_RH);
+    else if (!f4_taa_launch_size())
         return;
-    }
-    const bool diet = g_f4q_diet; /* F4q: the diet store (f4_defer decided it before FSR4's reservation) */
-    const bool x3 = g_f5_x3;      /* F5: with two outputs and both pyramids; FSR4 holds no 4K pair then */
-    if (!((z[2] == 2560u && z[3] == 1440u) || (diet && !x3 && z[2] == 3840u && z[3] == 2160u)))
-    {
-        f4fg_refuse("the game's upscaler outputs %u x %u, not the 1440p FSR4 runs at beside Frame gen%s", z[2], z[3],
-                    x3 ? " x3 (F5: FSR4 keeps its 1440p pairs only)" : diet ? " (or 4K with the diet store)" : "");
-        return;
-    }
     /* 2. the pool's size: everything the store and mvfg_init make, as the driver sizes it, in that order */
     VmaAllocatorInfo vai = {};
     vmaGetAllocatorInfo(allocator, &vai);
@@ -6479,7 +6511,20 @@ static void f4m_fsr3_verdict(const char *when)
 static void f4m_fsr3_dry(VkDevice device, VmaAllocator allocator)
 {
     uint32_t z[4] = {0u, 0u, 0u, 0u};
-    if (mv_plausible(MV_OBJ_FALLBACK))
+    if (g_mv_pssr)
+    {
+        PssrExtent size;
+        if (!f4_pssr_render(size))
+        {
+            F4L("PSSR: memory estimate skipped until a motion/depth pair is available\n");
+            return;
+        }
+        z[0] = size.width;
+        z[1] = size.height;
+        z[2] = LSFG_W;
+        z[3] = LSFG_H;
+    }
+    else if (mv_plausible(MV_OBJ_FALLBACK))
         for (int i = 0; i < 4; i++)
             z[i] = ul_ld32(MV_OBJ_FALLBACK, 0x44 + 4 * i);
     if (z[0] < 180u || z[0] > 7680u || z[1] < 180u || z[1] > 7680u)
@@ -6642,7 +6687,7 @@ static void f4_defer(VkDevice device, VmaAllocator allocator, uint32_t qf)
          * if that is 400 MiB at the most; else the teacher pairs that do not fit are left out (their size pair then
          * shows GAME TAA under FSR4 FULL) and the block is the largest of the rest */
         const uint64_t margin = 16ull << 20, cap = 400ull << 20;
-        uint64_t one[F4_NVAR], need = 0, need_all = 0; /* F4j: need_all = the block with the 4K pairs kept too */
+        uint64_t one[F4_VAR_STORAGE], need = 0, need_all = 0; /* F4j: need_all = the block with the 4K pairs kept too */
         uint64_t need_1440 = 0;                        /* F4m: the block with the 1440p-output pairs only */
 #if G6_FSR4_FG
         /* F4q 2: Frame gen asked - the diet store beside FSR4 WITH its 4K pairs, if the kernel has both (decided here,
@@ -6754,7 +6799,7 @@ static void f4_defer(VkDevice device, VmaAllocator allocator, uint32_t qf)
     }
     /* F4d: which launch profile runs - the sizes the game's upscaler holds now (as the menu reads them); if it is not
      * sized yet, f4_tick says it at the first upscaler call */
-    if (mv_plausible(MV_OBJ_FALLBACK))
+    if (!g_mv_pssr && mv_plausible(MV_OBJ_FALLBACK))
     {
         const uint32_t z[4] = {ul_ld32(MV_OBJ_FALLBACK, 0x44), ul_ld32(MV_OBJ_FALLBACK, 0x48), ul_ld32(MV_OBJ_FALLBACK, 0x4c),
                                ul_ld32(MV_OBJ_FALLBACK, 0x50)};

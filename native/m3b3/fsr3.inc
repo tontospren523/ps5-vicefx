@@ -1676,7 +1676,15 @@ static bool fsr3_record(VkCommandBuffer cmd, uint64_t seq, uint32_t gens, uint32
         /* (review of #158) one primed block, as before: every dmPrev read in fi_resolve.comp checks the slot's frame tag
          * and falls back to B's depth when it is old, and a second primed block costs a generated frame per restart */
         /* F4q diet: and P holds frame seq - 1 only when the block of seq - 1 ran and copied it there (as MOTION) */
-        const bool first = (g_fsr3_last_seq != seq - 1ull) || (count < 1ull) || (g_f4q_diet && !g_f4q_prev_ok);
+        const uint32_t curr_slot = (uint32_t)(seq % 3ull);
+        bool first = (g_fsr3_last_seq != seq - 1ull) || (count < 1ull) || (g_f4q_diet && !g_f4q_prev_ok);
+#if FSR3_F4S
+        if (g_mv_pssr)
+        {
+            const PssrExtent prev = {g_fg_slot_w[curr_slot], g_fg_slot_h[curr_slot], g_fg_slot_src[curr_slot]};
+            first |= !pssr_fg_slot_matches(seq, g_fg_slot_seq[curr_slot], prev, {rw, rh, src});
+        }
+#endif
         g_fsr3_last_seq = seq;
         g_fsr3_blocks++;
 
@@ -1749,7 +1757,6 @@ static bool fsr3_record(VkCommandBuffer cmd, uint64_t seq, uint32_t gens, uint32
             pc.flags |= 536870912u; /* bit 29: car_road() (TEST 5S, PR #145; fsr3-nocarroad) */
 
         const uint32_t next_slot = (uint32_t)((seq + 1ull) % 3ull);
-        const uint32_t curr_slot = (uint32_t)(seq % 3ull);
         const uint32_t mv_gx = (FSR3_MW + 7u) / 8u, mv_gy = (FSR3_MH + 7u) / 8u;
 
         /* frame seq+1's motion + depth (owner's Pro, PSSR on, 2026-12-04: FSR3 ghosted around the character and did not
@@ -1763,6 +1770,19 @@ static bool fsr3_record(VkCommandBuffer cmd, uint64_t seq, uint32_t gens, uint32
         bool from_snap = g_fsr3_snap_ok && snap_set != VK_NULL_HANDLE && es_early(seq) &&
                          g_fg_slot_seq[next_slot] == seq + 1ull && g_fg_slot_w[next_slot] != 0u &&
                          g_fg_slot_h[next_slot] != 0u;
+#if FSR3_F4S
+        if (g_mv_pssr)
+        {
+            // PSSR reuses the live images before interpolation. Never substitute
+            // the post-upscale data for a missing or stale pre-upscale capture.
+            const PssrExtent next = {g_fg_slot_w[next_slot], g_fg_slot_h[next_slot], g_fg_slot_src[next_slot]};
+            if (!from_snap || !pssr_fg_slot_matches(seq + 1, g_fg_slot_seq[next_slot], next, {rw, rh, src}))
+            {
+                g_fsr3_last_seq = ~0ull;
+                return false;
+            }
+        }
+#endif
         /* option C: a render above the ring with no early snapshot of frame seq+1 (the base PS5) - this block records
          * MOTION's pass 0 itself, taking frame seq+1's live motion + depth down into its slot, then pass 17 reads that
          * slot (1920x1080, motion in ring pixels, the -10000 marker kept). With an early snapshot es_record already took

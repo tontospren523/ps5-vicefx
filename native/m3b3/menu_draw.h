@@ -257,13 +257,13 @@ static const char *const MD_UPS_HELP[UPS_COUNT] = {
     "FSR4-SOLIZ (the small network) over GAME TAA, for\nthe size pairs it has. Any other: GAME TAA shows.",
     "FSR4 (the full network, FP16): more GPU time. Same\npairs as FSR4-SOLIZ. Any other: GAME TAA shows.",
     "PSSR, kept on this PS5 Pro (/data/viceFx/ps5-fg-keep-pssr).\nShown only: it cannot be changed here."};
-/* a Pro's Upscaler row (IT_TAAMODE shown as "Upscaler"): PSSR 35% or GAME TAA, changed at the next launch */
+/* The PSSR scale depends on the launch profile and can be left at the game's default. */
 static const char *const MD_UPS_PRO_NEXT_HELP[2] = {
-    "PSSR 35% at the next launch: restart the game to apply.\nGAME TAA runs until then.",
-    "GAME TAA at the next launch: restart the game to apply.\nPSSR 35% runs until then."};
+    "PSSR at the next launch. Restart the game to apply.\nGAME TAA runs until then.",
+    "GAME TAA at the next launch. Restart the game to apply.\nPSSR runs until then."};
 /* the Render resolution row while a Pro runs PSSR */
 static const char *const MD_RENDER_PSSR_PRO_HELP =
-    "PSSR 35% renders at its own 1344x756. Pick GAME TAA\nabove (next launch) to change the render resolution.";
+    "PSSR uses the scale set at launch. The render\nresolution control is available under GAME TAA.";
 /* OFF picked while a lower render runs and the game's reset did not take the launch render back */
 static const char *const MD_UPS_STUCK_HELP =
     "OFF at the next launch: the render could not go back\nwhile the game runs. Restart the game to apply.";
@@ -420,8 +420,8 @@ static const md_item MD_IT[IT_COUNT] = {
      "Keep moving: after 3 s saves real, generated, real.\nNeeds Frame gen ON this session."},
     {"◉", "Capture render-switch test", 0, {}, /* F4r; help: the last run's result once there is one (md_page_set) */
      "Stand still ~3 min: switches Render and resets the game,\nthen restores your pick. Files: /data/viceFx/ps5-fg-compare."},
-    {"✦", "Pro mode", 2, {"PSSR 35%", "GAME TAA"}, /* a Pro's Upscaler row (md_build_pages) */
-     "PSSR 35%: sharpest; small dots can flicker on foliage\nagainst bright sky. GAME TAA: none, softer. Next launch."},
+    {"✦", "Pro mode", 2, {"PSSR", "GAME TAA"}, /* a Pro's Upscaler row (md_build_pages) */
+     "PSSR uses the Pro upscaler. GAME TAA switches to the\nbase PS5 preset. Restart the game to apply."},
     {"↻", "Keep after restart", 2, {"OFF", "ON"},
      "ON: these picks come back each launch (one short hitch\nonce loaded)."},
     {"◈", "Texture detail", 2, {"OFF", "AUTO"},
