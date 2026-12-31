@@ -3,6 +3,9 @@
 lossless.bin
 # builds (payloads, modules, objects)
 *.elf
+/native/one/game_build_0103.h
+/native/one/game_patches_0103.h
+/native/one/game_tc_0103.h
 *.o
 *.bin
 # the menu's language packs (native/m3b3/lang/gen_lang_pack.py)
