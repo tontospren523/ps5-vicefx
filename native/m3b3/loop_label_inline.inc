@@ -1246,6 +1246,10 @@ static void poll_live_switches(void)
         want = 0;
     else if (sw_on("/data/viceFx/ps5-fg-gens1"))
         want = 1;
+#if G6_SMART_DISPLAY
+    if (smart_enabled())
+        want = 1;
+#endif
 #if G6_FSR4_F4
     /* F4b: the owner's rule - no generated frames in FSR4 builds. F4i: unless MOTION was built beside FSR4 at launch
      * (g_f4fg_on: the menu's Frame gen row, memory permitting), and then one at the most - the store holds outputs for

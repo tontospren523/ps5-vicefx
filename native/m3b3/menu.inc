@@ -28,6 +28,9 @@
  * module's own direct-memory heap gets no chunks late in the game (2026-11-30: 79 tries, 0 chunks); direct memory at the
  * first opening is only the fallback. */
 #include "menu_draw.h"
+#if G6_SMART_DISPLAY
+#include "smart_display.h"
+#endif
 #if WF_HAVE_LENSPIC
 #include "wlp_menu.h" /* #37: the lens picture card (PRIVATE pack; setup.sh stages it, never in a public cut) */
 #endif
@@ -1806,9 +1809,69 @@ static int menu_mode_from_switches(void)
         return MODE_OFF;
     return MODE_OTHER;
 }
+#if G6_SMART_DISPLAY
+static SmartDisplay smart_saved()
+{
+    return smart_choice(flag_on("display-manual"), flag_on("display-local"), flag_on("display-remote"));
+}
+
+static bool smart_enabled()
+{
+    return g_mv_pssr && g_ival[IT_SMART] != SMART_MANUAL &&
+           g_ival[IT_GEN] == GEN_FSR3 && g_ival[IT_F4FG] == 1;
+}
+
+// Only the worker samples the launcher's cached timestamp. The pad owns
+// explicit edits and can take back control by choosing a Mode or Preset.
+static void smart_poll()
+{
+    static SmartPulse pulse;
+    static uint64_t origin;
+    static int last = -1;
+    const uint64_t now = tsc();
+    if (!origin)
+        origin = now;
+    const uint64_t version = sw_on(SMART_REMOTE_PULSE) ? sw_ver(SMART_REMOTE_PULSE) : 0;
+    const bool remote = pulse.update(version, TSC_NS(origin, now) / 1000000ull);
+    if (!smart_enabled())
+    {
+        last = -1;
+        return;
+    }
+    const SmartDisplay choice = (SmartDisplay)g_ival[IT_SMART];
+    const double hz = g_vblank_ticks ? (double)g_tsc_hz / (double)g_vblank_ticks : 0.0;
+    const bool high = smart_high_refresh(choice, remote, g_refresh_rc == 0, hz);
+    const int mode = high ? MODE_60_120 : MODE_30_60;
+    const int key = 4 * (int)choice + 2 * (int)remote + (int)high;
+    if (mode != g_ival[IT_MODE])
+    {
+        mpad_lock();
+        if (smart_enabled() && choice == g_ival[IT_SMART])
+        {
+            g_ival[IT_MODE] = mode;
+            menu_refresh();
+        }
+        mpad_unlock();
+    }
+    if (key != last)
+    {
+        last = key;
+        flog("/data/viceFx/ps5-framegen-logs/ps5-worker.txt",
+             "Smart Auto: %s, HDMI %.2f Hz (measurement %d), Remote Play signal %s, mode %s\n",
+             MD_IT[IT_SMART].vals[choice], hz, (int)g_refresh_rc, remote ? "active" : "absent",
+             high ? "UNLOCK FG 120HZ" : "30->60");
+    }
+}
+#endif
+
 /* 120 Hz output wanted by the menu (OTHER: the switch as it is) */
 static bool menu_hz_wanted(void)
 {
+#if G6_SMART_DISPLAY
+    // Hold 30->60 on 120 Hz for a stream without forcing an HDMI resync.
+    if (smart_enabled())
+        return true;
+#endif
     const int m = g_ival[IT_MODE];
     return m == MODE_OTHER ? flag_on("patch-120hz") : m == MODE_40_120 || m == MODE_60_120;
 }
@@ -1908,6 +1971,13 @@ static menu_gpx g_gpx = {};
 static void menu_read_values(void)
 {
     g_ival[IT_MODE] = menu_mode_from_switches();
+#if G6_SMART_DISPLAY
+    // The limiter must remember which frame-rate setting was actually
+    // applied at launch, even if the first display decision is 30->60.
+    if (g_launch_mode < 0)
+        g_launch_mode = g_ival[IT_MODE];
+    g_ival[IT_SMART] = smart_saved();
+#endif
 #if G6_FSR3
     g_ival[IT_GEN] = flag_on("fsr3") ? GEN_FSR3 : flag_on("lsfg") ? GEN_LSFG : GEN_MOTION;
 #else
@@ -2013,7 +2083,16 @@ static void mk_log(const char *why)
 /* the worker: the switches from the rows' values (a row showing OTHER / MIXED leaves its switches alone) */
 static void menu_write_switches(void)
 {
+#if G6_SMART_DISPLAY
+    flag_set("display-manual", g_ival[IT_SMART] == SMART_MANUAL);
+    flag_set("display-local", g_ival[IT_SMART] == SMART_LOCAL);
+    flag_set("display-remote", g_ival[IT_SMART] == SMART_REMOTE);
+    // Save the launch profile independently of the current viewer. A
+    // temporary stream must never turn off high refresh on the next TV.
+    const int mode = smart_enabled() ? MODE_60_120 : (int)g_ival[IT_MODE];
+#else
     const int mode = g_ival[IT_MODE];
+#endif
     if (mode != MODE_OTHER)
     {
         /* 40 -> 120: no frame-rate patch - with 120 Hz the payload switches 40 LOCK on by itself, unless a frame-rate
@@ -2245,7 +2324,12 @@ static bool menu_hz_apply(int32_t handle, bool configure, const char *when)
 static void menu_hz_bringup(int32_t handle)
 {
     g_hz_handle = handle;
-    const bool want = flag_on("patch-120hz");
+    bool want = flag_on("patch-120hz");
+#if G6_SMART_DISPLAY
+    if (smart_saved() != SMART_MANUAL && flag_on("fsr3") && flag_on("f4-fg") &&
+        !flag_on("nopssr") && !flag_on("patch-ps5-preset-taa"))
+        want = true;
+#endif
     g_hz_applied = want ? 1 : 0;
     if (menu_hz_apply(handle, want, "bring-up"))
     {
@@ -2663,6 +2747,10 @@ static void menu_input(uint32_t b, uint64_t now)
             g_f4fg_last_on = cur;
         next = md_f4fg_press(cur, g_f4fg_last_on);
     }
+#endif
+#if G6_SMART_DISPLAY
+    if (id == IT_MODE || id == IT_PRESET || id == IT_F4FG || id == IT_GEN || id == IT_FGMULT)
+        g_ival[IT_SMART] = SMART_MANUAL;
 #endif
     if (id == IT_PRESET)
         mp_apply(next);
@@ -3699,11 +3787,16 @@ static void menu_install(void)
      * (native/one/profiles.inc). Applied as if picked on the Preset row; the request is removed. */
     if (flag_on("preset-auto"))
     {
-        mp_apply(0);
-        menu_write_switches();
+#if G6_SMART_DISPLAY
+        if (!smart_enabled())
+#endif
+        {
+            mp_apply(0);
+            menu_write_switches();
+            flog("/data/viceFx/ps5-framegen-logs/ps5-worker.txt", "menu: a new install - the AUTO preset applied (mode %d, generator %d)\n",
+                 g_ival[IT_MODE], g_ival[IT_GEN]);
+        }
         flag_set("preset-auto", false);
-        flog("/data/viceFx/ps5-framegen-logs/ps5-worker.txt", "menu: a new install - the AUTO preset applied (mode %d, generator %d)\n",
-             g_ival[IT_MODE], g_ival[IT_GEN]);
     }
     mpad_lock();
     menu_refresh();
@@ -3803,6 +3896,9 @@ static void menu_poll(void)
                 mk_log("from the /data switches (changed outside the menu)");
         }
     }
+#if G6_SMART_DISPLAY
+    smart_poll();
+#endif
     /* 120 Hz output switched on from the menu: the call at once, the refresh measured again 2 s later (the generated
      * frames per real one follow it). Back to AUTO: the output stays as it is until the next launch. */
     if (g_hz_handle >= 0 && (int)menu_hz_wanted() != g_hz_applied)

@@ -1600,10 +1600,17 @@ static void test_pro_upscaler(void)
     s.v[IT_UPSCALER] = UPS_PSSR;
     md_build_pages(s);
     CHECK(md_row_of(4, IT_TAAMODE) == 0 && md_row_of(4, IT_UPSCALER) < 0, "Pro with PSSR: Pro mode only");
+#if G6_SMART_DISPLAY
+    CHECK(md_row_of(4, IT_SMART) == 1 && g_md_rcount[4] <= MD_MAX_ITEMS, "PSSR display row after Pro mode");
+    CHECK(MD_IT[IT_SMART].nvals == 4, "Display has three policies and a manual mode");
+#endif
     s.pro_taa = true;
     s.v[IT_UPSCALER] = UPS_FSR4FULL;
     md_build_pages(s);
     CHECK(md_row_of(4, IT_TAAMODE) == 0 && md_row_of(4, IT_UPSCALER) == 1, "Pro in TAA mode: Pro mode, then Upscaler");
+#if G6_SMART_DISPLAY
+    CHECK(md_row_of(4, IT_SMART) < 0, "Display automation is for PSSR only");
+#endif
     CHECK(g_md_rcount[4] <= MD_MAX_ITEMS, "Pro in TAA mode: %d rows fit", g_md_rcount[4]);
     if (G6_FSR4_F4)
         CHECK(md_row_of(4, IT_F4TAA) >= 0, "Pro in TAA mode: Game TAA under FSR4 still shown");

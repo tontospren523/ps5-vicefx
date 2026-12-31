@@ -140,6 +140,9 @@ enum
     IT_ORIGGAME,  /* upscaling (DESIGN-GAMEBLOOM-1219 commit 3): an action row -> ORIGINAL GAME SETTINGS (MD_LK), in the
                    * place of IT_GAMEGFX; Game graphics is back there instead with /data/viceFx/ps5-fg-menu-gamegfx */
     IT_LANG,      /* main, the last row: the menu's language, ENGLISH / CHINESE (/data/viceFx/ps5-fg-lang-zh, live; menu_lang.h) */
+#if G6_SMART_DISPLAY
+    IT_SMART,
+#endif
     IT_COUNT
 };
 /* IT_OVLPOS's values (the last one shown only) */
@@ -453,6 +456,10 @@ static const md_item MD_IT[IT_COUNT] = {
      "Where the STATS bar sits (Overlay row). At once. AUTO:\nthe bottom while OnionHEN Mod’s bar is set to the top."},
     {"◈", "Original game", 0, {}, "The game's own colour, bloom, grain and lens, and the\ntwo quality locks. From ViceTuner by HSgod."},
     {"◈", "Language", 2, {"ENGLISH", "CHINESE"}, MD_LANG_HELP[0]},
+#if G6_SMART_DISPLAY
+    {"◈", "Display", 4, {"SMART AUTO", "LOCAL", "REMOTE PLAY", "MANUAL"},
+     "Auto follows HDMI and Remote Play. Local uses HDMI.\nRemote locks 30→60. Manual uses the Mode row."},
+#endif
 };
 static_assert(FAN_NVALS == 6, "the Fan row's values are k_fan_names");
 /* the Render resolution row's values, the highest first: the row starts at the one the game launched with */
@@ -1048,6 +1055,10 @@ static void md_build_pages(const md_state &s)
     int up[MD_MAX_ITEMS], m = 0;
     if (s.pro && (s.pro_taa || s.v[IT_UPSCALER] == UPS_PSSR))
         up[m++] = IT_TAAMODE;
+#if G6_SMART_DISPLAY
+    if (s.pro && s.v[IT_UPSCALER] == UPS_PSSR)
+        up[m++] = IT_SMART;
+#endif
     if (!s.pro || s.pro_taa || s.v[IT_UPSCALER] != UPS_PSSR)
         up[m++] = IT_UPSCALER;
     up[m++] = IT_OUTPUT;

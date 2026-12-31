@@ -2,6 +2,23 @@
 
 **Experimental.** A PS5 Pro running GTA VI 01.003.001 passed the game version check, started FSR 3.1 with optical flow and presented generated frames while PSSR remained active. The game rendered at 2560×1440 and presented at 3840×2160. The worker confirmed that FSR 3.1 read the early capture before PSSR. Visual quality and long sessions remain untested.
 
+## Smart Auto
+
+With Pro mode set to PSSR and FSR 3.1 ×2 enabled, open **Upscaling → Display**. The default is **SMART AUTO**. The main page's **Mode** row shows the effective choice.
+
+| Display | What it does |
+| --- | --- |
+| SMART AUTO | Selects unlocked ×2 at a measured 120 Hz. Uses 30→60 for a Remote Play signal, 60 Hz output, or an unknown refresh rate. |
+| LOCAL | Follows HDMI refresh even when someone connects remotely. |
+| REMOTE PLAY | Holds 30→60 regardless of HDMI refresh. Use this if a client connects without triggering automatic detection. |
+| MANUAL | Leaves frame pacing to the main Mode row. Editing Mode, Preset, Generator, Frame gen or Multiplier also selects Manual. |
+
+The launcher polls the console's Remote Play status every two seconds. Smart Auto waits for two positive readings. A disconnect clears the signal and eight seconds without an update expires it. It cannot identify the client, the client monitor or the negotiated stream rate. For a 60 FPS Veyra session, leave client frame generation and 60→30 deduplication off.
+
+On a 120 Hz display, the stream profile keeps HDMI at 120 Hz and spaces 60 presentations across those refreshes. Both fixed refresh and VRR use the same policy. The refresh measurement does not establish VRR status. Relaunch the game after changing HDMI displays so ViceFX measures the new output.
+
+The local hardware test verified the 120 Hz selection and a simulated session signal, including expiry. A real Remote Play connection and a physical 60 Hz display still need testing.
+
 ## Why the original build stalled
 
 With PSSR active, the stock ViceFX 1.1.3-test2 startup log reported a TAA image size of `0 x 0 -> 0 x 0`. The allocation check rejected frame generation even though the game was using a separate upscaler.
@@ -13,6 +30,8 @@ The FSR 3.1 path skips interpolation if the next capture is missing or stale. A 
 ## Build compatibility
 
 The base is [ViceFX 1.1.3-test2](https://github.com/windystrife/ps5-vicefx/releases/tag/v1.1.3-test2), including the release source diff. The optional `PSSR_ONLY=1` target in `toolchain/fsr4/build-f1-wsl.sh` omits neural upscaling models. Its default target is 01.003.001. It requires the [upstream game and patch tables](technical.md#what-is-tied-to-the-game). The third table controls timecycle effects, which stay disabled when that table is absent. None of the tables are distributed here.
+
+Keep `PSSR_ONLY=1` set when packaging the resident launcher as well. The launcher supplies the optional Remote Play signal. The graphics module owns the HDMI measurement and the menu overrides.
 
 The console test used local compatibility data from the official 1.1.2 release via [RevoFX](https://github.com/revolutionaryA/ps5-revofx). The full test2 map differs. Each of the 223 entries used here also appeared in test2. Only the full frame rate, GPU memory, motion blur and close-game options were tested.
 
@@ -32,6 +51,7 @@ Run from the repository root with the host prerequisites from the test scripts.
 
 ```sh
 bash native/m3b3/tests/run_pssr_fg_test.sh
+bash native/m3b3/tests/run_smart_display_test.sh
 bash native/m3b3/tests/run_fg_down_test.sh
 bash native/m3b3/tests/run_fg_down_gpu_test.sh
 bash native/m3b3/fsr4/tests/run_f5_test.sh

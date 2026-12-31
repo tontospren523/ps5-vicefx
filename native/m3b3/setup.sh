@@ -133,6 +133,8 @@ echo "#define G6_MULTIGEN $G6_MULTIGEN" >> /tmp/g6_build_config.h
 echo "#define G6_LSFG_QUALITY $G6_LSFG_QUALITY" >> /tmp/g6_build_config.h
 echo "#define G6_MVVIEW $G6_MVVIEW" >> /tmp/g6_build_config.h
 echo "#define G6_MVFG $G6_MVFG" >> /tmp/g6_build_config.h
+echo "#define G6_SMART_DISPLAY ${PSSR_ONLY:-0}" >> /tmp/g6_build_config.h
+cp "$M3/smart_display.h" /tmp/smart_display.h
 G6_FSR3=${G6_FSR3:-$G6_MVFG}
 if [ "$G6_FSR3" = 1 ] && [ "$G6_MVFG" != 1 ]; then
   echo "setup.sh: G6_FSR3 needs G6_MVFG=1" >&2

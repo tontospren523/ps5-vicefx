@@ -16,6 +16,10 @@
  * One launcher at a time (AUTO_LOCK); one armed payload at a time (the payload's own lock, ps5fg.c ARMED_LOCK). */
 #include <sys/stat.h>
 #include <errno.h>
+#if G6_SMART_DISPLAY
+#include <dlfcn.h>
+#include "../m3b3/smart_display.h"
+#endif
 #include <fcntl.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -315,6 +319,37 @@ static void *sensors_thread(void *arg) {
 
 #include "../one/vfx_move.inc" /* 12-21: every ViceFX file in /data/viceFx (shared with the one payload) */
 
+#if G6_SMART_DISPLAY
+/* The resident launcher owns the optional status query. It never starts,
+ * registers, or disconnects a Remote Play session on behalf of the user. */
+static void smart_remote_poll(void) {
+    static int (*playing)(void);
+    static int tried, previous = -2;
+    if (!tried) {
+        tried = 1;
+        void *lib = dlopen("libSceRemoteplay.sprx", RTLD_NOW | RTLD_LOCAL);
+        if (lib)
+            playing = (int (*)(void))dlsym(lib, "sceRemoteplayIsRemotePlaying");
+    }
+    const int rc = playing ? playing() : -1;
+    const int state = rc == 0 || rc == 1 ? rc : -1;
+    if (state != previous) {
+        logf_("Smart Auto: Remote Play query %s (result %d)\n",
+              state < 0 ? "unavailable" : state ? "active" : "idle", rc);
+        if (state != 1)
+            (void)unlink(SMART_REMOTE_PULSE);
+        previous = state;
+    }
+    if (state == 1) {
+        const int fd = open(SMART_REMOTE_PULSE, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        if (fd >= 0) {
+            (void)write(fd, "1", 1);
+            close(fd);
+        }
+    }
+}
+#endif
+
 int main(void) {
     vfx_move_start(find_game() > 0, "auto"); /* first: the guard, locks and switches it reads are in /data/viceFx now */
     (void)mkdir("/data/viceFx", 0777); (void)mkdir("/data/viceFx/ps5-framegen-logs", 0777); /* every log goes here */
@@ -412,6 +447,9 @@ int main(void) {
         logf_("cycle %u: the game started (pid %d)\n", cycle, (int)pid);
         int loaded = 0, healthy = 0, off = 0;
         while (find_game() == pid) {
+#if G6_SMART_DISPLAY
+            smart_remote_poll();
+#endif
             if (!loaded && file_has(LOADER_LOG, "module loader returned 0")) {
                 loaded = 1;
                 touch(GUARD);
@@ -434,6 +472,9 @@ int main(void) {
             }
             nap(2);
         }
+#if G6_SMART_DISPLAY
+        (void)unlink(SMART_REMOTE_PULSE);
+#endif
         logf_("cycle %u: the game closed (frame generation %s)\n", cycle,
               healthy ? (off ? "ran, generation switched off" : "ran")
               : loaded ? "loaded but never ran properly - the next launch runs without it"
