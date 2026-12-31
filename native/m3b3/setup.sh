@@ -220,6 +220,7 @@ cp "$M3/menu_key.h" /tmp/menu_key.h       # the Menu button row: the shortcut's 
 cp "$M3/menu_tr.h" /tmp/menu_tr.h         # the Trainer page's rows (menu_draw.h)
 cp "$M3/menu_tr.inc" /tmp/menu_tr.inc     # its pad and values (menu.inc)
 cp "$M3/trainer.inc" /tmp/trainer.inc     # the Trainer: clock words, script tick, natives (menu.inc)
+cp "$M3/extras.h" /tmp/extras.h           # the EXTRAS page's rows and rules (menu_draw.h, extras.inc)
 cp "$M3/menu_lk.h" /tmp/menu_lk.h         # the LOOK & WORLD page's rows (menu_draw.h; ViceTuner port)
 cp "$M3/wf_menu.h" /tmp/wf_menu.h         # the WINDYFILM page's rows (menu_draw.h; host-tested)
 cp "$M3/wf_words.h" /tmp/wf_words.h       # ... their value names in the PC's words (wf_menu.h, stab.inc; PCTAB P2)
@@ -250,6 +251,7 @@ if [ "${TESTER:-0}" != 1 ]; then
   cp "$M3/wlp_menu.h" /tmp/wlp_menu.h   # its rows, rest, file and drawing (menu.inc; tests/menu_test.cpp)
   cp "$M3/stab_card.h" /tmp/stab_card.h # L3: the card over the game's Settings tab (stab.inc; tests/stab_test.cpp)
 fi
+cp "$M3/extras.inc" /tmp/extras.inc       # the EXTRAS page on the console (menu.inc)
 cp "$M3/menu_lk.inc" /tmp/menu_lk.inc     # its pad, values and worker half (menu.inc)
 cp "$M3/lookfx.inc" /tmp/lookfx.inc       # the look tick: thunk, lk_apply, the table (menu.inc)
 cp "$M3/tclight.inc" /tmp/tclight.inc     # the lighting switch, step 1 read only (menu.inc; lighting handoff 12-16 part B)

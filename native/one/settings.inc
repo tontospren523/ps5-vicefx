@@ -183,6 +183,12 @@ static const struct {
     {ST_G_OVERLAY, "menukey-hold", "Menu button HOLD 1 S: hold L1 + R1 + touchpad for 1 second to open / close the menu"},
     {ST_G_OVERLAY, "menukey-l3r3", "Menu button L3+R3: click L3 + R3 together to open / close the menu"},
     {ST_G_OVERLAY, "menukey-l3r3-hold", "Menu button L3+R3 HOLD: hold L3 + R3 together for 1 second to open / close the menu"},
+    /* m3b3/extras.h: the EXTRAS page (R1 in the menu) */
+    {ST_G_PATCH, "steer-light", "Smooth steering LIGHT: a little finer steering around the centre in vehicles"},
+    {ST_G_PATCH, "steer-medium", "Smooth steering MEDIUM"},
+    {ST_G_PATCH, "steer-strong", "Smooth steering STRONG (several of the three: the lightest)"},
+    {ST_G_PATCH, "watersun", "Water sun fix: clouds dim the sun's glare on water, as on land"},
+    {ST_G_PATCH, "recordall", "Record everywhere: the game cannot stop Share / Create in its scenes"},
     /* m3b3/menu_lang.h: the main page's Language row; its words are in ps5-fg-lang/zh-Hans.bin (langpack.inc) */
     {ST_G_OVERLAY, "lang-zh", "Language CHINESE: the menu and the stats bar in Simplified Chinese (none: English)"},
     {ST_G_OVERLAY, "menu-gamegfx", "Upscaling shows Game graphics (its pages) again in the place of Original game (menu, at the launch)"},

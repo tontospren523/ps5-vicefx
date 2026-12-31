@@ -583,6 +583,10 @@ dyn_done:
         (unsigned long)s.fn_cpu_temp, (unsigned long)s.fn_soc_temp, (unsigned long)s.fn_fan_duty,
         (unsigned long)s.fn_cpu_usage, (unsigned long)s.fn_thread_name, (unsigned long)s.fn_soc_clock,
         (unsigned long)s.fn_soc_power);
+    s.fn_pipe = lib_sym(pid, kl, 3, "pipe"); /* optional too (m3b3/extras.inc) */
+    if (!s.fn_pipe)
+        s.fn_pipe = lib_nid(pid, kl, 3, "-Jp7F+pXxNg"); /* nid("pipe") */
+    out("  pipe %#lx\n", (unsigned long)s.fn_pipe);
     s.thread_entry_addr = cave + THREAD_ENTRY_OFF;
     s.alloc_size = total_size;
     s.entry_offset = entry_offset;

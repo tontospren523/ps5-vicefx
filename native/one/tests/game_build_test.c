@@ -58,7 +58,7 @@ static void game(int b) {
 }
 static int pick_all(pid_t pid) { /* as m2inj's poll asks */
     int r = 0;
-    for (int i = 0; i < 2 * GB_PICK_TRIES && !(r = gb_pick(pid, 0)); i++)
+    for (int i = 0; i < 2 * GB_PICK_EMPTY_TRIES && !(r = gb_pick(pid, 0)); i++)
         ;
     return r;
 }
@@ -156,6 +156,27 @@ int main(void) {
     CHECK(pick_all(203) == -1 && g_gb == GB_0102, "other code");
     clear(), game(0);
     CHECK(gb_pick(204, 0) == 1 && !g_gb_refused, "a known game after it");
+#if GB_HAVE_0103
+    /* 01.003.001 whose own stubs are not loaded yet (zeros) while 01.002.001's places already hold its code */
+    clear();
+    memset(g_mem + 0x8f60000u, 0xcc, 0x10000);
+    int early = 0;
+    for (int i = 0; i < 10 * GB_PICK_TRIES; i++)
+        early |= gb_pick(205, 0);
+    CHECK(!early && !g_gb_refused && !g_log[0], "a page still empty is waited for: %s", g_log);
+    game(1);
+    CHECK(gb_pick(205, 0) == 1 && g_gb == GB_0103 && strstr(g_log, "at look 1001"), "and known once it is there: %s", g_log);
+    clear();
+    memset(g_mem + 0x8f60000u, 0xcc, 0x10000);
+    CHECK(pick_all(206) == -1 && strstr(g_log, "asked 2000 times") && strstr(g_log, "cc cc cc cc cc cc") &&
+              strstr(g_log, "00 00 00 00 00 00"), "never there: refused, with every build's bytes: %s", g_log);
+    clear();
+    memset(g_mem + 0x8e00000u, 0xcc, 0x200000);
+    int n = 1;
+    while (n < GB_PICK_TRIES + 5 && !gb_pick(207, 0))
+        n++;
+    CHECK(n == GB_PICK_TRIES && strstr(g_log, "asked 100 times"), "nothing empty: refused as before, at look %d", n);
+#endif
 #if !GB_HAVE_0103
     CHECK(GB_COUNT == 1 && !strstr(GB_KNOWN_TEXT GB_KNOWN_MORE, "01.003"), "without the table only 01.002.001 is known");
 #endif
@@ -170,6 +191,32 @@ int main(void) {
     memcpy(g_mem + GB_0103_PARAM + 8u, "ORBI", 4);
     CHECK(gb_in_game((uint64_t)(uintptr_t)g_mem) == GB_0103, "the module: 01.003.001");
 #endif
+    /* the same from sceKernelGetProcParam's answer: build and load address, wherever the game is (issue #33) */
+    {
+        const uint32_t param[2] = {GB_PARAM_0102,
+#if GB_HAVE_0103
+                                   GB_0103_PARAM
+#else
+                                   0
+#endif
+        };
+        const uint64_t b0 = ((uint64_t)(uintptr_t)g_mem + GB_PAGE - 1u) / GB_PAGE * GB_PAGE;
+        uint64_t at = 1;
+        CHECK(gb_from_param(0, &at) == -1 && at == 1, "no answer from the system");
+        for (int b = 0; b < GB_COUNT; b++)
+            for (uint32_t k = 0; k < 6; k++) { /* other load addresses, page by page */
+                clear();
+                const uint64_t game = b0 + k * GB_PAGE, p = game + param[b];
+                at = 1;
+                CHECK(gb_from_param(p, &at) == -1 && at == 1, "build %d: no mark there", b);
+                memcpy((void *)(uintptr_t)(p + 8u), "ORBI", 4);
+                CHECK(gb_from_param(p, &at) == b && at == game, "build %d at page %u: base %#llx", b, k, (unsigned long long)at);
+            }
+        clear(); /* another game version: its parameters are at another place in the page */
+        at = 1;
+        memcpy((void *)(uintptr_t)(b0 + GB_PARAM_0102 + 0x10u + 8u), "ORBI", 4);
+        CHECK(gb_from_param(b0 + GB_PARAM_0102 + 0x10u, &at) == -1 && at == 1, "a build that is not known");
+    }
     /* the real eboots */
     for (int b = 0; b < GB_COUNT; b++) {
         const char *p = getenv(b ? "GB_ELF_0103" : "GB_ELF_0102");

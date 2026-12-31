@@ -293,7 +293,9 @@ static const char *const MD_RENDER_OFF_HELP =
 #ifndef MD_GAMEGFX_BESIDE
 #define MD_GAMEGFX_BESIDE 1
 #endif
-#define MD_PAGES 25 /* + 20: WINDYLIGHTING (wf_menu.h MD_WF; Square from any page), 22: ADVANCED · FILM (MD_WA), 21:
+#define MD_EX 25  /* EXTRAS (extras.h): R1 from any page of the open menu */
+#define MD_EX_HINT "R1 EXTRAS" /* on the main page, right of the frame rates */
+#define MD_PAGES 26 /* + 20: WINDYLIGHTING (wf_menu.h MD_WF; Square from any page), 22: ADVANCED · FILM (MD_WA), 21:
                      * ADVANCED · LENS (MD_WL), 23: ADVANCED · EXTRA (MD_WX, LENSFX) and 24: ADVANCED · CARS (MD_WC,
                      * car gloss), Square round them */
 #define MD_MAX_ITEMS 10 /* rows on a page, at most (F4r: the upscaling page's ninth, 72 px a row; the merge of v0.9: the game patches page's tenth in F4 builds, 64 px a row) */
@@ -1670,6 +1672,7 @@ struct md_view
 #include "menu_tr.h" /* the Trainer page's rows (THIET-KE-TRAINER.md M4) */
 #include "menu_lk.h" /* the ORIGINAL GAME SETTINGS page's rows (THIET-KE-VICETUNER-PORT.md 3.2-3.4) */
 #include "wf_menu.h" /* the WINDYFILM page's rows (WindyFilm step 4) */
+#include "extras.h"  /* the EXTRAS page's rows (R1) */
 static inline const md_item *md_page_items(int page, int *count)
 {
     if (wf_pg_of(page) >= 0)
@@ -1688,6 +1691,11 @@ static inline const md_item *md_page_items(int page, int *count)
     {
         *count = g_tr_items[0].label ? TR_SUB_NROWS[page - MD_TRP] + (page == MD_TRO && g_tr_light_shown ? 1 : 0) : 0;
         return g_tr_sub_items[page - MD_TRP];
+    }
+    if (page == MD_EX)
+    {
+        *count = g_ex_items[0].label ? EX_NROWS : 0; /* built by md_build_ex_page (extras.inc at the start) */
+        return g_ex_items;
     }
     if (page == MD_LK)
     {
@@ -2218,6 +2226,7 @@ static void md_render(uint16_t *cv, const md_view &v)
             v.page == MD_TR ? "TRAINER"
             : MD_TR_IS_SUB(v.page) ? TR_SUB_TITLES[v.page - MD_TRP]
             : v.page == MD_LK ? "ORIGINAL GAME SETTINGS" /* DESIGN-GAMEBLOOM-1219 D1, both builds */
+            : v.page == MD_EX ? "EXTRAS" /* extras.h, both builds */
             : v.page == MD_WF ? "WINDYLIGHTING" /* owner 12-17: the film and the lighting (wf_menu.h WF_R_LIGHT) */
             : v.page == MD_WA ? "ADVANCED · FILM" /* the PC's Advanced page, its film half (wf_menu.h) */
             : v.page == MD_WL ? "ADVANCED · LENS" /* ... its lens half */
@@ -2256,6 +2265,13 @@ static void md_render(uint16_t *cv, const md_view &v)
         x = md_text(cv, MF_STAT, x + 26, y, s, md_rgb{245, 205, 235}, 2.f) + 56.f;
         md_text(cv, MF_STAT, x, y, v.hdr ? "HDR 10-BIT" : "SDR 8-BIT",
                 MD_VICE ? md_rgb{196, 190, 222} : md_rgb{150, 158, 190}, 2.f); /* Vice: lighter, on the brighter sky */
+        if (v.page == 0) /* the main page says how to reach EXTRAS: no row leads there (the footer has no room) */
+        {
+            const float w = md_text_w(MF_FOOT, MD_EX_HINT, 2.f) + 32.f, x1 = MD_W - L + 6.f;
+            md_capsule(cv, x1 - w / 2.f, y + 15.f, w / 2.f, 22.f, 22.f, md_rgb{26, 14, 44}, 0.f, 1.f, 0.86f, 0.f, 1.f); /* the sun */
+            md_capsule(cv, x1 - w / 2.f, y + 15.f, w / 2.f, 22.f, 22.f, MD_CYAN, 0.f, 1.f, 0.10f, 0.9f, 0.9f);
+            md_text(cv, MF_FOOT, x1 - w + 16.f, y + 1.f, MD_EX_HINT, md_rgb{214, 244, 250}, 2.f);
+        }
     }
 #if MD_VICE /* the horizon: one pink-white line almost edge to edge */
     md_hline(cv, MD_HZ, 1.4f, MD_INSET + 14, MD_W - MD_INSET - 14, md_rgb{255, 154, 208}, 0.8f, false);

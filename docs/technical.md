@@ -305,6 +305,18 @@ holds the original bytes; a patch the PS Patch System already applied is left al
 with request 15), from the module before it measures the refresh. Tested on a PS5 Pro, 13.00, without the PS Patch
 System loaded: frame-rate unlock + 120 Hz forced gave the full 40 -> 120 (2 generated frames per real one at 119.9 Hz).
 
+**Extras** (R1 in the open menu; `native/m3b3/extras.h`, `extras.inc`, `tests/extras_test.cpp`). *Smooth steering* changes the
+left stick's two bytes in the game's `scePadReadState`, which the menu already goes through: the game's own dead zone is
+applied to them, the curve `x * (a + (1 - a) * x^2)` (a = 0.65 / 0.40 / 0.25) to the result, and the dead zone undone
+again, so the game gets the curve's value whatever its dead zone is. Only for the pad the game drives with and only while
+the player's ped has its vehicle component set; that is looked at ten times a second, through
+`sceKernelQueryMemoryProtection`. *Water sun fix* writes 8 bytes in each of the game's four `PS_ResolveDeferred` shaders. The
+housekeeping thread reads the game's GPU memory 4 MiB at a time (0x1068000000..0x1076000000 first) for the four 32-byte
+signatures, writes the two words in the order that never leaves a harmful mix, and looks at them again every 15 s; OFF
+puts the game's bytes back. *Record everywhere* takes the game's two imports `sceShareFeatureProhibit` and
+`sceShareFeaturePermit`: while it is on, a call to stop a feature is only remembered, and what the game had stopped is
+given back; OFF hands the remembered features to the system again.
+
 **Quality lock and LOD lock** (the LOOK & WORLD page, from Tuning's last row): two game patches generated from
 ViceTuner's anti-downgrade tables (HSgod, `vt_antidowngrade.c`; research by OverkillLabs3): 23 and 13 sites, each
 re-pointing one rip-relative operand from a timecycle render word to a constant the game already has (no new code,

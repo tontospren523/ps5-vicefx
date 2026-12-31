@@ -2296,6 +2296,8 @@ static void cg_row_poll(void)
 }
 #include "lookfx.inc"  /* the look tick (ViceTuner port V3): the thunk, lk_apply, the published table */
 #include "menu_lk.inc" /* the LOOK & WORLD page (ViceTuner port): its pad, values and worker half */
+static const alloc_shared *g_menu_ash = nullptr; /* lsfg_test.cpp: the loader's struct (the sensors, extras.inc) */
+#include "extras.inc"  /* the EXTRAS page: smooth steering, water sun fix, record everywhere */
 
 /* ---- the game's scePadReadState, through us ---- */
 typedef int32_t (*pad_read_fn)(int32_t, void *);
@@ -2444,6 +2446,22 @@ static void menu_input(uint32_t b, uint64_t now)
         }
     }
 #endif
+    if ((pressed & MB_R1) && !(b & (MB_L1 | MB_TOUCHPAD)) && page != MD_EX) /* EXTRAS (not on the way to the shortcut) */
+    {
+        g_ex_back = ex_back_from(page, s, page == MD_TR || MD_TR_IS_SUB(page) || wf_page_is_wf(page));
+        go_to(MD_EX, 0);
+        return;
+    }
+    if (page == MD_EX && (pressed & MB_CIRCLE))
+    {
+        go_to(g_ex_back.page, g_ex_back.row);
+        return;
+    }
+    if (page == MD_EX) /* extras.inc */
+    {
+        ex_pad(s, pressed);
+        return;
+    }
     if (pressed & MB_CIRCLE) /* back a page, or close */
     {
         int back_row = -1;
@@ -2704,6 +2722,8 @@ static int32_t menu_pad_hook(int32_t handle, void *data)
     const uint32_t b = menu_pad_merge(handle, own & 0x7fffffffu, now);
     menu_input(b, now);
     const bool mask = g_menu_open || g_mk_mask; /* g_mk_mask: the shortcut's buttons all down, held, or after a toggle */
+    if (!mask)
+        ex_pad_data(handle, d, now); /* extras.inc: smooth steering */
     const uint32_t cg_hide = cg_pad(b, mask); /* cargloss.inc: R3 + Up steps the glossy-car mode; Up hidden while R3 held */
     __atomic_store_n(&g_mpad_lock, 0, __ATOMIC_RELEASE);
     if (mask)
@@ -2873,7 +2893,6 @@ static bool menu_alloc(void)
 /* ---- the stats overlay's sensors: the functions the loader resolved in the game's libkernel (alloc_shared), used
  * the way PrefBar (X1NONs/PrefBar, GPL-3.0) uses them. CPU use = 100 % minus the share of each core's idle thread
  * (SceIdleCpu0..7) in the time between two samples. ---- */
-static const alloc_shared *g_menu_ash = nullptr; /* lsfg_test.cpp: the loader's struct */
 struct ms_ts
 {
     int64_t sec, nsec;
@@ -3459,6 +3478,7 @@ static void *menu_thread(void *arg)
                 const int id = v.page != 3 ? g_md_rowid[v.page][i] : -1;
                 v.vals[i] = v.page == MD_TR || MD_TR_IS_SUB(v.page) ? tr_row_val(v.page, i)
                             : v.page == MD_LK  ? lk_view_val(i)
+                            : v.page == MD_EX  ? ex_row_val(g_ex, i)
                             : wf_page_is_wf(v.page) ? (wf_row_id(v.page, i) == WF_R_LIGHT ? tc_row_view()
                                                                                          : wf_row_val(g_wf, wf_row_id(v.page, i)))
                             : v.page == 3      ? mx_row_val(i)
@@ -3712,6 +3732,7 @@ static void menu_install(void)
             g_menu_hook_rc = 0;
         }
     }
+    ex_load(); /* extras.inc: after the pad hook, on the same .got page */
     if (g_menu_hook_rc == 0)
     {
         pthread_attr_t attr;
@@ -3736,6 +3757,7 @@ static void menu_poll(void)
 {
     tr_poll(); /* the Trainer (trainer.inc): the clock words, the tick's commands and log, its page */
     lk_poll(); /* LOOK & WORLD (menu_lk.inc): its switches */
+    ex_poll(); /* EXTRAS (extras.inc): its switches, the recording block */
     tc_poll(); /* the lighting switch (tclight.inc): a press at once, else a look every 5 s (writes when the row asks) */
     wf_poll(); /* WINDYFILM (wf_menu.h): the picks to their files; films.json again when the page opened without it */
     fov_live(); /* V1 + lensview #17: the view code's live word, at once while the code is in (every poll: the lens's
@@ -3775,6 +3797,7 @@ static void menu_poll(void)
                 menu_refresh();
             }
             lk_on_open();
+            ex_on_open();
             mpad_unlock();
             if (reread)
                 mk_log("from the /data switches (changed outside the menu)");

@@ -304,6 +304,7 @@ static void vfx_late_sweep(void)
 static volatile bool g_hk_counters = false; /* the worker asks for the counters file */
 static volatile uint64_t g_hk_rounds = 0, g_hk_max_ns = 0;
 static void write_counters(const char *why);
+static void ex_hk_tick(void); /* extras.inc: the water shaders, a few MiB at a time */
 static void *hk_thread(void *arg)
 {
     (void)arg;
@@ -339,6 +340,7 @@ static void *hk_thread(void *arg)
         }
         if (__atomic_exchange_n(&g_hk_counters, false, __ATOMIC_ACQ_REL))
             write_counters("running");
+        ex_hk_tick();
         const uint64_t d = TSC_NS(now, tsc());
         if (d > g_hk_max_ns)
             g_hk_max_ns = d;

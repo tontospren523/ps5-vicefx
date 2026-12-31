@@ -89,4 +89,6 @@ struct alloc_shared {
     uint64_t fn_thread_name; /* int sceKernelGetThreadName(uint32_t tid, char *name) */
     uint64_t fn_soc_clock;   /* int sceKernelGetSocClock(uint32_t domains[32]) - [20] = GPU MHz */
     uint64_t fn_soc_power;   /* int sceKernelGetSocPowerConsumption(uint32_t raw[28]) - mW in raw[lane * 3] */
+    /* the EXTRAS page (m3b3/extras.inc), the same way: 0 = not exported there, its water fix does without. Appended */
+    uint64_t fn_pipe;        /* int pipe(int fd[2]) */
 };

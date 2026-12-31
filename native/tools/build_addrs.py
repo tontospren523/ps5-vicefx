@@ -14,7 +14,7 @@ NATIVE = os.path.dirname(HERE)
 # the files with addresses, and lines of them that hold other numbers (hashes, packet words, a zip header)
 FILES = """one/ps5fg.c one/fingerprint.h one/patches.inc one/user_patches.inc one/seriess.inc one/seriess_build.h one/ssk_build.h
 one/gfxtab_build.h one/gfxprobe_build.h one/gfxtext.h one/look_rows.h one/stab_rows.h one/trainer_rows.h one/inputs_report.inc
-m2r/m2inj.c m2r/reg_shared.h m2r/stage_shared.h m3b3/m3b3c.c m3b3/dcbprobe.inc m3b3/gfxset.inc m3b3/gfxset_rows.h
+m2r/m2inj.c m2r/reg_shared.h m2r/stage_shared.h m3b3/m3b3c.c m3b3/dcbprobe.inc m3b3/extras.inc m3b3/gfxset.inc m3b3/gfxset_rows.h
 m3b3/lod_bias.inc m3b3/lookfx.inc m3b3/loop_label_inline.inc m3b3/lsfg_test.cpp m3b3/menu.inc m3b3/menu_draw.h m3b3/mvfg.inc
 m3b3/mvview.inc m3b3/stab.inc m3b3/tc_switch.h m3b3/tclight.inc m3b3/trainer.inc m3b3/upscale_live.inc m3b3/volres.h
 m3b3/fsr4/wl_subject.h""".split()

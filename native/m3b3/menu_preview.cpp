@@ -320,6 +320,14 @@ int main(int argc, char **argv)
         for (int i = 0; i < MD_MAX_ITEMS; i++) /* by the row's id (wf_menu.h wf_row_id) */
             v.vals[i] = wf_row_val(g, wf_row_id(MD_WF, i));
     }
+    if (arg == 19) /* EXTRAS (extras.h): steering MEDIUM, the water fix found and on */
+    {
+        const ex_vals e = {EX_STEER_MEDIUM, 1, 0};
+        md_build_ex_page(e, {EX_W_ON, true, true});
+        v.page = MD_EX;
+        for (int i = 0; i < MD_MAX_ITEMS; i++)
+            v.vals[i] = ex_row_val(e, i);
+    }
     v.real_fps = 40, v.gen_fps = 80;
 
     /* the help lines must fit between the panel's margins: every item's, every value's */

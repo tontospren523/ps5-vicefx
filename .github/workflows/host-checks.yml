@@ -30,20 +30,20 @@ jobs:
       - name: Firmware and reghook host test
         run: bash native/m2r/tests/run_hook_fw_test.sh
 
-      - name: First stage host test (VI-Patch step 2: the stage's alloc / map / read / sum against a fake game)
+      - name: "First stage host test (VI-Patch step 2: the stage's alloc / map / read / sum against a fake game)"
         run: bash native/m2r/tests/run_stage_test.sh
 
-      - name: Code memory mode host test (VI-Patch step 2: the state file, trial / proven / off, the answer table)
+      - name: "Code memory mode host test (VI-Patch step 2: the state file, trial / proven / off, the answer table)"
         run: bash native/one/tests/run_codemem_mode_test.sh
 
-      - name: Code memory handshake host test (VI-Patch step 2: the answer read back once, a launch counted once)
+      - name: "Code memory handshake host test (VI-Patch step 2: the answer read back once, a launch counted once)"
         run: bash native/one/tests/run_codemem_poll_test.sh
       - name: Network log host test (netlog.h and netlog_collect.py, each alone, then end to end over loopback)
         run: bash native/one/tests/run_netlog_test.sh
-      - name: Early marks host test (earlymark-1219: fsync'd marks before each early step, the runs kept, the rotation)
+      - name: "Early marks host test (earlymark-1219: fsync'd marks before each early step, the runs kept, the rotation)"
         run: bash native/one/tests/run_early_mark_test.sh
 
-      - name: Stage image host test (VI-Patch step 2: the image the stage reads, its placeholders and sum)
+      - name: "Stage image host test (VI-Patch step 2: the image the stage reads, its placeholders and sum)"
         run: bash native/one/tests/run_stage_image_test.sh
 
       - name: Players' XML patches host test
@@ -104,6 +104,9 @@ jobs:
 
       - name: Game graphics pages host test (page and row states, lower only, help widths, labels, every page drawn)
         run: bash native/m3b3/tests/run_menu_test.sh
+
+      - name: Extras page host test (the steering curve, the in-vehicle check, the water shaders' bytes and search, the recording calls, the page)
+        run: bash native/m3b3/tests/run_extras_test.sh
 
       - name: Menu button host test (L1 + R1 + touchpad / held 1 s / L3 + R3 / held 1 s - press orders, hold timing, masking, closing, the switches)
         run: bash native/m3b3/tests/run_menu_key_test.sh

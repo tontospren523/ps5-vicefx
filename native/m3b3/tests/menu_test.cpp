@@ -221,7 +221,7 @@ static void test_structure(void)
 {
     /* M1 (THIET-KE-TRAINER2.md 5): the page numbers of 3.1 - LOOK & WORLD and TRAINER keep theirs, its four pages after;
      * all4: the VI-Patch page after them (18 / 19) */
-    CHECK(MD_PAGES == 25 && MD_WF == 20 && MD_WL == 21 && MD_WA == 22 && MD_WX == 23 && MD_WC == 24 && MD_VP == 18 && MD_VPG == 19 && MD_LK == 12 && MD_TR == 13 && MD_TRP == 14 && MD_TRW == 15 && MD_TRV == 16 && MD_TRO == 17 &&
+    CHECK(MD_PAGES == 26 && MD_EX == 25 && MD_WF == 20 && MD_WL == 21 && MD_WA == 22 && MD_WX == 23 && MD_WC == 24 && MD_VP == 18 && MD_VPG == 19 && MD_LK == 12 && MD_TR == 13 && MD_TRP == 14 && MD_TRW == 15 && MD_TRV == 16 && MD_TRO == 17 &&
               MD_LK >= MD_GG + MD_GG_NPAGES,
           "MD_PAGES %d, LOOK & WORLD %d, the Trainer %d, its pages %d..%d, VI-Patch %d / %d", MD_PAGES, MD_LK, MD_TR, MD_TRP,
           MD_TRO, MD_VP, MD_VPG);
@@ -1828,9 +1828,9 @@ static const char *vp_val(const char *l)
 
 static void test_vp_hub(void)
 {
-    CHECK(MD_VP == 18 && MD_VPG == 19 && MD_PAGES == 25,
-          "the VI-Patch pages 18 / 19 of 25 (20: WINDYLIGHTING, 21: ADVANCED · LENS, 22: ADVANCED · FILM, 23: ADVANCED · "
-          "EXTRA, 24: ADVANCED · CARS)");
+    CHECK(MD_VP == 18 && MD_VPG == 19 && MD_PAGES == 26,
+          "the VI-Patch pages 18 / 19 of 26 (20: WINDYLIGHTING, 21: ADVANCED · LENS, 22: ADVANCED · FILM, 23: ADVANCED · "
+          "EXTRA, 24: ADVANCED · CARS, 25: EXTRAS)");
     CHECK(strcmp(MD_IT[IT_XML].label, "VI-Patch & XML patches") == 0, "IT_XML's label");
     check_help(MD_IT[IT_XML].help, "IT_XML");
     {

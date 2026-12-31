@@ -1,9 +1,9 @@
 #!/bin/bash
 # Fetch and prepare the local toolchain under toolchain/ (everything it downloads or builds is git-ignored):
-#   ps5-payload-sdk/   ps5-payload-dev SDK v0.50 - the loader payload (native/one/build.sh)
+#   ps5-payload-sdk/   ps5-payload-dev SDK v0.50 with a newer crt1.o - the loader payload (native/one/build.sh)
 #   sdk285/            ps5-payload-dev SDK v0.42 + link stubs for libSceAgc / libSceAgcDriver - the module
 #   bin/ps5-native-tool  the module's SCE link step (native/tool)
-# Needs: curl, unzip, clang/clang++ (the x86_64-sie-ps5 target), ld.lld. Safe to run again.
+# Needs: curl, unzip, tar, make, clang/clang++ (the x86_64-sie-ps5 target), ld.lld. Safe to run again.
 set -euo pipefail
 TC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ "$(uname -s)" = "Darwin" ] && command -v brew >/dev/null 2>&1; then
@@ -26,6 +26,21 @@ fetch() { # <version> <dir>
 }
 fetch v0.50 ps5-payload-sdk
 fetch v0.42 sdk285
+# v0.50's startup code does not know firmware 14.23, 14.40 and 14.42: a payload stops there before its first line. Its
+# source at this commit does (crt/kernel.c, kernel_procio.c, rtld.c); nothing else of the SDK is newer.
+SDK_CRT=dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
+sdk_crt() {
+  [ -f "$TC/ps5-payload-sdk/crt-$SDK_CRT" ] && return 0
+  local T="$TC/tmp-crt"
+  rm -rf "$T"; mkdir -p "$TC/dl" "$T"
+  curl -fsSL -o "$TC/dl/sdk-crt.tar.gz" "${SDK_CRT_URL:-https://github.com/ps5-payload-dev/sdk/archive/$SDK_CRT.tar.gz}"
+  tar -xzf "$TC/dl/sdk-crt.tar.gz" -C "$T" --strip-components=1
+  make -s -C "$T/crt" LLVM_CONFIG=true CC="$CLANG_BIN" LD="$LLD_BIN" crt1.o
+  cp "$T/crt/crt1.o" "$TC/ps5-payload-sdk/target/lib/crt1.o"
+  touch "$TC/ps5-payload-sdk/crt-$SDK_CRT"
+  rm -rf "$T"
+}
+sdk_crt
 # link stubs: the SDK has none for the two AGC libraries. They carry only the export names and the SONAME the SCE
 # link step reads (toolchain/stubs/*.txt: what the driver archives and the module import); never deployed.
 mkdir -p "$TC/dl"

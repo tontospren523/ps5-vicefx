@@ -424,6 +424,7 @@ launch.
 | **Tuning** | HUD, UI masks, Scene changes, Character guard, Anti-Lag, Menu button, Fan, Save as preset (a generator's own rows show only while it is picked), Original game (opens the ORIGINAL GAME SETTINGS page) |
 | **Upscaling** | Upscaler (`OFF` / `GAME TAA` / `FSR4-SOLIZ` / `FSR4`), Output (1440p / 4K), Render resolution, Texture detail, Keep after restart, Graphics menu, Original game (Game graphics with `/data/viceFx/ps5-fg-menu-gamegfx`), Game TAA under FSR4, Capture comparison, Capture frame gen set |
 | **Game patches** | Launch resolution, Launch upscale, Overlay, Motion blur, Skip intro logos, Dynamic weather, Story Mode Weather Fix, Field of view, Auto-launch, VI-Patch & XML patches ([VI-Patch](#vi-patch-from-the-menu)'s page first, then your own) |
+| **Extras** (press **R1**) | Smooth steering, Water sun fix, Record everywhere ([below](#extras-test)) |
 
 A small banner in the top-right corner says when frame generation starts and when a resolution change is applied.
 
@@ -533,6 +534,23 @@ compared with Menyoo DX12 ([github.com/joeplenty/menyoo-dx12](https://github.com
 [github.com/nanoeray/ScriptHookVI](https://github.com/nanoeray/ScriptHookVI) and
 [github.com/larpingvibecoder/gta-vi-scripthook](https://github.com/larpingvibecoder/gta-vi-scripthook).
 ViceTuner (HSgod, GPL-3.0) is credited above for Season; nothing new was taken from it for these pages.
+
+### Extras (test)
+
+Press **R1** on any page of the open menu; Circle goes back to the row you came from. Three small features, each off by
+default and each applied at once. Run on a base PS5 (FW 10.40) with 01.003.001 (PPSA01547): the four water shaders were found
+and the glare under an overcast sky became dim with the row ON and bright again with it OFF; the front wheels of a car turned less at half
+stick and as far as before at full stick; the system accepted Record everywhere. **Not tried yet:** 01.002.001, a PS5 Pro,
+and a recording in a scene the game blocks.
+
+| Row | What it does |
+|---|---|
+| **Smooth steering** (`OFF` / `LIGHT` / `MEDIUM` / `STRONG`) | While you sit in a vehicle, the left stick steers more finely around the centre. Full lock stays full lock. On foot nothing changes |
+| **Water sun fix** | Clouds dim the sun's glare on water, as they already do on land. ViceFX looks for the game's four water shaders by their exact bytes, which takes up to a few minutes after the start. When a game version has other bytes, the row says so and nothing is changed. By its author it works on 01.002.001; on 01.003.001 nobody has confirmed it yet |
+| **Record everywhere** | The game can no longer stop Share / Create in some of its scenes |
+
+Switches: `/data/viceFx/ps5-fg-steer-light`, `-steer-medium`, `-steer-strong`, `-watersun`, `-recordall`. Log lines start
+with `extras:` in `ps5-worker.txt`.
 
 ### Original game settings (test)
 
@@ -884,6 +902,10 @@ This project is built on its contributors' work. Thank you:
   **[@Kuroosh](https://github.com/Kuroosh)** ([vice-mod-menu-ps5](https://github.com/Kuroosh/vice-mod-menu-ps5)): how they
   set the weather on PS5 (by type index over all 168 types, their weather lists, the game's own next-weather cheat and
   the rain-level word), and the PS5 address of the SET_RAIN handler; facts only, no code included.
+- **[@Diner0l](https://github.com/Diner0l)**: Smooth steering's curve and its check for a vehicle
+  ([GTA6-Car-Smooth-Control](https://github.com/Diner0l/GTA6-Car-Smooth-Control), MIT, Copyright (c) 2026
+  Diner0l, [licence](third_party/gta6-car-smooth-control/LICENSE)), and the Water sun fix: the bug, the four shaders' signatures and the new instructions
+  ([GTA6-Water-Sun-Fix](https://github.com/Diner0l/GTA6-Water-Sun-Fix), GPL-3.0).
 - **[@Eizovoid](https://github.com/Eizovoid)**: the "Close game fix" patch.
 - **[@leomars32012-cyber](https://github.com/leomars32012-cyber)**: the game-patch sites for motion blur (no code
   included).
