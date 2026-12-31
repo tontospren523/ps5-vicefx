@@ -58,12 +58,17 @@ if [ "${PSSR_ONLY:-0}" = 1 ]; then
   # Check the requested game version before building any shaders.
   case "${PSSR_GAME_VERSION:-01.003.001}" in
     01.003.001)
-      for header in game_build_0103.h game_patches_0103.h game_tc_0103.h; do
+      for header in game_build_0103.h game_patches_0103.h; do
         if [ ! -s "$R/native/one/$header" ]; then
           echo "GTA VI 01.003.001 requires the upstream private tables. Missing $header." >&2
           exit 1
         fi
-      done ;;
+      done
+      # tc_lay_known() disables version-specific lighting when the optional
+      # timecycle layout is unavailable. Frame interpolation uses neither.
+      if [ ! -s "$R/native/one/game_tc_0103.h" ]; then
+        echo "GTA VI 01.003.001 timecycle features unavailable. Keeping game lighting."
+      fi ;;
     01.002.001) echo "Building for GTA VI 01.002.001 (PPSA38500)" ;;
     *) echo "Unsupported GTA VI version: $PSSR_GAME_VERSION" >&2; exit 1 ;;
   esac

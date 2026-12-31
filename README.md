@@ -1,6 +1,6 @@
 > **Experimental PS5 Pro fork** · [PSSR + FSR 3.1 ×2, test results and build requirements](docs/pssr-fsr31.md)
 >
-> The public source lacks the private GTA VI 01.003.001 tables. The console rejected the public build before frame generation started. The release and compatibility claims below describe upstream ViceFX.
+> A local build with the two game compatibility tables ran PSSR and FSR 3.1 ×2 together on GTA VI 01.003.001. The tables are excluded from Git. The releases below describe upstream ViceFX.
 
 <p align="right"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a> · <a href="docs/guide/user-guide.pdf">PDF guide</a></p>
 

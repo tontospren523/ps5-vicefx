@@ -5,6 +5,7 @@ lossless.bin
 *.elf
 /native/one/game_build_0103.h
 /native/one/game_patches_0103.h
+/native/one/game_vipatch_0103.h
 /native/one/game_tc_0103.h
 *.o
 *.bin

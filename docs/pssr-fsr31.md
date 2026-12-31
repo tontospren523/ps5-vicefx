@@ -1,6 +1,6 @@
 # PS5 Pro PSSR and FSR 3.1 frame generation
 
-**Experimental.** The graphics changes pass host and software Vulkan tests. On GTA VI 01.003.001 the public build stopped at the version check before any of the new graphics code ran. There are no console performance or image quality results yet.
+**Experimental.** A PS5 Pro running GTA VI 01.003.001 passed the game version check, started FSR 3.1 with optical flow and presented generated frames while PSSR remained active. The game rendered at 2560×1440 and presented at 3840×2160. The worker confirmed that FSR 3.1 read the early capture before PSSR. Visual quality and long sessions remain untested.
 
 ## Why the original build stalled
 
@@ -12,7 +12,11 @@ The FSR 3.1 path skips interpolation if the next capture is missing or stale. A 
 
 ## Build compatibility
 
-The base is [ViceFX 1.1.3-test2](https://github.com/windystrife/ps5-vicefx/releases/tag/v1.1.3-test2), including the release source diff. The optional `PSSR_ONLY=1` target in `toolchain/fsr4/build-f1-wsl.sh` omits neural upscaling models. Its default target is 01.003.001. It checks for the three [upstream version tables](technical.md#what-is-tied-to-the-game) before compiling. They are private and omitted from this repository. A maintainer with those tables must build the 01.003.001 version.
+The base is [ViceFX 1.1.3-test2](https://github.com/windystrife/ps5-vicefx/releases/tag/v1.1.3-test2), including the release source diff. The optional `PSSR_ONLY=1` target in `toolchain/fsr4/build-f1-wsl.sh` omits neural upscaling models. Its default target is 01.003.001. It requires the [upstream game and patch tables](technical.md#what-is-tied-to-the-game). The third table controls timecycle effects, which stay disabled when that table is absent. None of the tables are distributed here.
+
+The console test used local compatibility data from the official 1.1.2 release via [RevoFX](https://github.com/revolutionaryA/ps5-revofx). The full test2 map differs. Each of the 223 entries used here also appeared in test2. Only the full frame rate, GPU memory, motion blur and close-game options were tested.
+
+For this PSSR build, read `eng=fsr3`, `gens=1`, `real` and `total` in the status report. Both rates are in hundredths of a frame per second. The upstream `ups=off` field tracks replacement upscalers and can appear with PSSR active. The worker log identifies the game's active upscaler. The `base` and `out` fields may remain zero.
 
 The public source supports `PSSR_GAME_VERSION=01.002.001` for PPSA38500. That build cannot validate 01.003.001. Keep the version checks enabled.
 
